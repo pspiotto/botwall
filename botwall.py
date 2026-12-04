@@ -126,7 +126,8 @@ BOT_PROC_KEYWORDS = ("dreambot", "runelite", "osclient", "jagex", "twilite",
 # plain java.exe titled "RuneLite - <character>"; the only fingerprint is
 # the JVM's exe path (…\.onlybot\lib\jdks\…\java.exe). A kind whose marker
 # appears in the exe path (case-insensitive) tags the process name with the
-# kind, e.g. "java.exe (OnlyBot)", and that tag wins over every keyword match.
+# kind, e.g. "java.exe (OnlyBot)", and that tag classifies it as that kind
+# ahead of any kind listed below it (kinds above it still win on keywords).
 # DreamBot's bundled JRE is tagged too, so a DreamBot JVM whose title has
 # lost the word (e.g. a "Fatal error starting RuneLite" dialog) stays on the
 # DreamBot tab instead of drifting to RuneLite.
@@ -238,16 +239,15 @@ def _proc_label(proc: "psutil.Process") -> str:
 
 
 def _client_kind(title: str, proc_name: str) -> str:
-    """Classify a client window for the navigation tabs. `proc_name` may
-    carry a launcher tag ("java.exe (OnlyBot)", see _proc_label), which
-    wins over keywords; otherwise the first kind with a keyword in the
-    title or process name."""
+    """Classify a client window for the navigation tabs: the first kind, top
+    to bottom, whose launcher tag `proc_name` carries ("java.exe (OnlyBot)",
+    see _proc_label) or with a keyword in the title or process name. A tag
+    only beats the kinds listed below its own, so a kind placed above
+    DreamBot can claim specific DreamBot accounts or scripts by title."""
     tag = _launcher_tag(proc_name)
-    if tag is not None:
-        return tag
     haystack = f"{title} {proc_name}".lower()
     for k in _client_kinds:
-        if any(kw in haystack for kw in k.keywords):
+        if k.name == tag or any(kw in haystack for kw in k.keywords):
             return k.name
     return OTHER_KIND
 
